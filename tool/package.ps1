@@ -30,6 +30,41 @@ function Get-VcRuntime {
   if(!$taskCrt){throw 'Visual C++ redistributable files not found under the Visual Studio install'}
   Get-ChildItem -Path $taskCrt.FullName -Filter '*.dll'
 }
+
+function Clear-SupersededPackageBuilds([string]$Root) {
+  # This snapshot is used only for timestamped Windows release builds. Flutter
+  # includes OURNET_BUILD in its cache key, so earlier keys will never be reused.
+  $taskCache = Get-Item -LiteralPath (Join-Path $Root 'build/package-source/app/.dart_tool/flutter_build') -ErrorAction SilentlyContinue
+  if (!$taskCache -or !$taskCache.PSIsContainer) { return }
+  $taskRootPath = (Resolve-Path -LiteralPath $Root).Path
+  if (!$taskCache.FullName.StartsWith("$taskRootPath\", [StringComparison]::OrdinalIgnoreCase)) { return }
+  for ($taskParent = $taskCache; $taskParent.FullName -ne $taskRootPath; $taskParent = $taskParent.Parent) {
+    if ($taskParent.Attributes -band [IO.FileAttributes]::ReparsePoint) { return }
+  }
+
+  # Flutter still uses outputs.json from its last build for output cleanup.
+  $taskMarker = Join-Path $Root 'build/package-source/app/build/.last_build_id'
+  if (!(Test-Path -LiteralPath $taskMarker -PathType Leaf)) { return }
+  $taskLatest = (Get-Content -Raw -LiteralPath $taskMarker).Trim()
+  if ($taskLatest -notmatch '^[0-9a-f]{32}$' -or
+      !(Test-Path -LiteralPath (Join-Path $taskCache.FullName "$taskLatest/outputs.json") -PathType Leaf)) { return }
+
+  # Give recent builds time to finish before considering their intermediates.
+  $taskCutoff = [DateTime]::UtcNow.AddHours(-1)
+  foreach ($taskEntry in Get-ChildItem -LiteralPath $taskCache.FullName -Directory -Force) {
+    if ($taskEntry.Name -eq $taskLatest -or $taskEntry.Name -notmatch '^[0-9a-f]{32}$' -or
+        $taskEntry.LastWriteTimeUtc -ge $taskCutoff -or
+        ($taskEntry.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+        !(Test-Path -LiteralPath (Join-Path $taskEntry.FullName 'windows_aot_bundle.stamp') -PathType Leaf)) { continue }
+    if (Get-ChildItem -LiteralPath $taskEntry.FullName -Force -Recurse | Where-Object {
+      $_.Attributes -band [IO.FileAttributes]::ReparsePoint
+    } | Select-Object -First 1) { continue }
+    $taskResolved = (Resolve-Path -LiteralPath $taskEntry.FullName).Path
+    if ((Split-Path -Parent $taskResolved) -ne $taskCache.FullName) { continue }
+    Remove-Item -LiteralPath $taskResolved -Recurse -Force -ErrorAction Stop
+  }
+}
+
 $taskRoot=Split-Path $PSScriptRoot -Parent
 $taskBuild=Get-Date -Format 'yyyyMMdd-HHmmss'
 $taskVersion=(Select-String -Path (Join-Path $taskRoot 'app/pubspec.yaml') -Pattern '^version:\s*(\d+\.\d+\.\d+)').Matches[0].Groups[1].Value
@@ -123,3 +158,8 @@ Start-Process -FilePath (Join-Path $PSScriptRoot 'ournet.exe') -ArgumentList "--
     }
   }
 } finally {Pop-Location}
+try {
+  Clear-SupersededPackageBuilds $taskRoot
+} catch {
+  Write-Warning "Unable to prune old Windows packaging intermediates: $_"
+}
