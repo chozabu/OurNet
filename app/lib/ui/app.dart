@@ -33,6 +33,8 @@ import '../services/folder_connections.dart';
 import '../services/coalesced_task.dart';
 import '../services/performance.dart';
 import '../services/share_inbox.dart';
+import '../services/share_shortcuts.dart';
+import 'share_sheet.dart';
 import '../services/everyday_sync.dart';
 import '../services/thumbnails.dart';
 import 'package:desktop_drop/desktop_drop.dart';
@@ -139,6 +141,7 @@ part 'scopes.dart';
 part 'public_chat.dart';
 part 'browse.dart';
 part 'wall_section.dart';
+part 'share_targets.dart';
 
 /// Places in the app. [id] is saved as the last destination; keep it stable.
 enum Destination {
@@ -234,6 +237,16 @@ class _OurNetAppState extends State<OurNetApp> with WidgetsBindingObserver {
   bool connectingFolder = false;
   late final EverydaySync everydaySync;
   ShareInbox? shareInbox;
+
+  /// Recent chats in Android's share sheet: see [ShareShortcuts].
+  ShareShortcuts? shareShortcuts;
+  StreamSubscription<Set<String>>? _shortcutChanges;
+
+  /// Shares waiting for the "Share to…" sheet, and shares staged in a chat's
+  /// composer by [ShareTarget.key] until sent: see share_targets.dart.
+  final shareQueue = <PendingShare>[];
+  final stagedShares = <String, PendingShare>{};
+  bool sharePickerOpen = false;
   late final Notes notes;
   NoteWidgets? noteWidgets;
   late final Speech speech;
@@ -880,8 +893,27 @@ class _OurNetAppState extends State<OurNetApp> with WidgetsBindingObserver {
             update(showNotes);
             notice(error ?? 'Saved to Notes');
           },
+          onShare: receiveShare,
+          available: shareTargetAvailable,
         );
         unawaited(shareInbox!.start());
+        if (ownsProfile) {
+          final shortcuts = shareShortcuts = ShareShortcuts(
+            node,
+            shareShortcutChats,
+            onError: (e) => network.log('Share shortcuts: $e'),
+          );
+          // Conversations, groups, names and pictures; contacts removed or
+          // blocked arrive as access changes, which every listener hears.
+          _shortcutChanges = node.onChangesTo({
+            'message',
+            'room_item',
+            ...Everyday.membershipKinds,
+            'avatar',
+            'profile',
+          }, shortcuts.schedule);
+          shortcuts.schedule();
+        }
         onBackgroundSync = _backgroundSync;
         profileOpened(node);
         if (ownsProfile) {
@@ -1390,6 +1422,7 @@ class _OurNetAppState extends State<OurNetApp> with WidgetsBindingObserver {
       folderSync.schedule();
       unawaited(speech.checkLive());
       unawaited(shareInbox?.drain());
+      shareShortcuts?.schedule();
       unawaited(noteWidgets?.start());
       noteWidgets?.schedule();
       unawaited(
@@ -1483,6 +1516,8 @@ class _OurNetAppState extends State<OurNetApp> with WidgetsBindingObserver {
     performance.stop();
     everydaySync.close();
     shareInbox?.close();
+    shareShortcuts?.close();
+    unawaited(_shortcutChanges?.cancel());
     noteWidgets?.close();
     reminders?.close();
     calendarReminders?.close();

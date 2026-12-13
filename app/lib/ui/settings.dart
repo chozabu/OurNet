@@ -843,6 +843,20 @@ extension _SettingsPages on _OurNetAppState {
           refresh();
         }),
       ),
+    if (Platform.isAndroid && shareShortcuts != null)
+      SwitchListTile(
+        title: const Text('Recent chats in the share menu'),
+        subtitle: const Text(
+          'Show your most recent chats, with names and pictures, at the top '
+          'of Android\'s share menu and in OurNet\'s launcher shortcuts. '
+          'Android and the launcher can see them while this is on.',
+        ),
+        value: shareShortcuts!.enabled,
+        onChanged: (v) => act(() async {
+          await shareShortcuts!.setEnabled(v);
+          refresh();
+        }),
+      ),
     if (Platform.isAndroid && ownsProfile)
       SwitchListTile(
         title: const Text('Stay connected'),

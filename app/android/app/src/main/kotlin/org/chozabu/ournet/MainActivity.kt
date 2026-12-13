@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.core.content.pm.ShortcutManagerCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineCache
@@ -172,7 +173,9 @@ class MainActivity : FlutterActivity() {
                             "files" to (0 until json.getJSONArray("files").length()).map { i ->
                                 val file = json.getJSONArray("files").getJSONObject(i)
                                 mapOf("path" to file.getString("path"), "name" to file.getString("name"))
-                            }, "error" to json.optString("error"))
+                            }, "error" to json.optString("error"),
+                            "destination" to json.optString("destination"),
+                            "shortcut" to json.optString("shortcut"))
                     } ?: emptyList()
                     runOnUiThread { result.success(pending) }
                 }
@@ -188,6 +191,8 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+        ShareShortcuts.attach(applicationContext,
+            MethodChannel(engine.dartExecutor.binaryMessenger, "ournet/shortcuts"), worker)
         receive(intent)
     }
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -202,15 +207,35 @@ class MainActivity : FlutterActivity() {
         WidgetStore.receiveLaunch(applicationContext, intent)
         receive(intent)
     }
+    // Shares wait in queueDir for the Dart side (ShareInbox), which decides
+    // where they go: "OurNet → Notes" (the ShareToNotes alias) goes straight
+    // to Notes, a conversation picked in the share sheet (Direct Share) to
+    // that chat, anything else to its "Share to…" sheet. A conversation
+    // shortcut tapped in the launcher queues an empty share that opens it.
     @Suppress("DEPRECATION")
     private fun receive(intent: Intent?) {
-        if (intent?.action != Intent.ACTION_SEND && intent?.action != Intent.ACTION_SEND_MULTIPLE) return
+        if (intent == null) return
+        val action = intent.action
+        if (action == ShareShortcuts.OPEN_CHAT) {
+            val chat = intent.getStringExtra(ShareShortcuts.EXTRA_CHAT) ?: return
+            intent.action = Intent.ACTION_MAIN
+            worker.execute {
+                enqueue(JSONObject().put("id", UUID.randomUUID().toString()).put("text", "")
+                    .put("files", JSONArray()).put("destination", "open").put("shortcut", chat))
+            }
+            return
+        }
+        if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) return
         val share = Intent(intent)
-        intent?.action = Intent.ACTION_MAIN
+        intent.action = Intent.ACTION_MAIN
+        val toNotes = share.component?.className?.endsWith(".ShareToNotes") == true
+        val shortcut = share.getStringExtra(ShortcutManagerCompat.EXTRA_SHORTCUT_ID) ?: ""
         worker.execute {
             val id = UUID.randomUUID().toString()
             val folder = File(queueDir, id).apply { mkdirs() }
             val json = JSONObject().put("id", id).put("text", share.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() ?: "")
+                .put("destination", if (toNotes) "notes" else "")
+                .put("shortcut", if (toNotes) "" else shortcut)
             val files = JSONArray()
             try {
                 val uris = if (share.action == Intent.ACTION_SEND_MULTIPLE)
@@ -250,11 +275,17 @@ class MainActivity : FlutterActivity() {
                 }
             } catch (e: Exception) { json.put("error", e.message ?: "Unable to import share") }
             json.put("files", files)
-            val temp = File(queueDir, "$id.tmp")
-            temp.writeText(json.toString())
-            temp.renameTo(File(queueDir, "$id.json"))
-            runOnUiThread { channel?.invokeMethod("changed", null) }
+            enqueue(json)
         }
+    }
+
+    // On the worker: writes a share's record atomically and tells Dart.
+    private fun enqueue(json: JSONObject) {
+        val id = json.getString("id")
+        val temp = File(queueDir, "$id.tmp")
+        temp.writeText(json.toString())
+        temp.renameTo(File(queueDir, "$id.json"))
+        runOnUiThread { channel?.invokeMethod("changed", null) }
     }
 
     private companion object {

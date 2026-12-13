@@ -738,17 +738,22 @@ extension _GroupChat on _OurNetAppState {
   ) {
     final id = room.object.id;
     final editing = groupEdit.containsKey(id);
+    final bars = [
+      ?stagedShareBar(context, ShareTarget.group(room.object.space)),
+      if (editing || groupReply.containsKey(id))
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 6, 0, 0),
+          child: groupComposerBar(context, room),
+        ),
+    ];
     return ChatComposer(
       controller: inboxComposer,
       focusNode: inboxFocus,
       hint: editing ? 'Edit message' : 'Message',
       onSend: savingNote ? null : send,
-      contextBar: editing || groupReply.containsKey(id)
-          ? Padding(
-              padding: const EdgeInsets.fromLTRB(8, 6, 0, 0),
-              child: groupComposerBar(context, room),
-            )
-          : null,
+      contextBar: bars.length < 2
+          ? bars.firstOrNull
+          : Column(mainAxisSize: MainAxisSize.min, children: bars),
       onAttach: addingAttachment
           ? null
           : () => attachmentAct(() => pickGroupAttachment(room)),
@@ -844,9 +849,17 @@ extension _GroupChat on _OurNetAppState {
     final feed = roomFeed;
     final submitted = inboxComposer.text;
     final text = submitted.trim();
-    if (text.isEmpty) return;
     final id = room.object.id;
     final editing = groupEdit[id];
+    // What was shared from another app goes with this message.
+    final shared = stagedShares[ShareTarget.group(room.object.space).key];
+    if (editing == null &&
+        shared != null &&
+        (text.isNotEmpty || shared.files.isNotEmpty)) {
+      await sendSharedToGroup(room, draftKey, shared);
+      return;
+    }
+    if (text.isEmpty) return;
     if (editing != null) {
       final item = feed?.entry(editing);
       update(() => cancelGroupEdit(room));

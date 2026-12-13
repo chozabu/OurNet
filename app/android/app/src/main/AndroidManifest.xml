@@ -103,13 +103,33 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <intent-filter android:label="OurNet → Notes">
+            <!-- Shares from other apps: OurNet asks where they go (Notes, a
+                 chat, a wall post). Recent chats are offered in the share
+                 sheet itself through res/xml/shortcuts.xml (Direct Share). -->
+            <intent-filter android:label="OurNet">
                 <action android:name="android.intent.action.SEND" />
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="*/*" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
+        <!-- One tap into Notes, as before there was a choice: MainActivity
+             tells it apart by this class name. -->
+        <activity-alias
+            android:name=".ShareToNotes"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:label="OurNet → Notes">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity-alias>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

@@ -1505,16 +1505,18 @@ extension _ConversationPages on _OurNetAppState {
     );
   }
 
-  /// Above the composer: the message being replied to or edited, and a
-  /// preview of the link being sent.
+  /// Above the composer: files shared from another app, the message being
+  /// replied to or edited, and a preview of the link being sent.
   Widget? composerContextBar(BuildContext context) {
     final peer = contact;
     if (peer == null) return null;
-    final replying = composerReplyBar(context, peer);
-    final link = composerLinkPreview(peer);
-    if (link == null) return replying;
-    if (replying == null) return link;
-    return Column(mainAxisSize: MainAxisSize.min, children: [replying, link]);
+    final parts = [
+      ?stagedShareBar(context, ShareTarget.person(peer)),
+      ?composerReplyBar(context, peer),
+      ?composerLinkPreview(peer),
+    ];
+    if (parts.length < 2) return parts.firstOrNull;
+    return Column(mainAxisSize: MainAxisSize.min, children: parts);
   }
 
   /// The preview that will go with the message being written to [peer]:

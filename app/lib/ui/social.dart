@@ -672,6 +672,12 @@ extension _SocialPages on _OurNetAppState {
       await finishEdit(recipient, id, submitted);
       return;
     }
+    // Files shared from another app wait above the composer until now.
+    final shared = stagedShares[ShareTarget.person(recipient).key];
+    if (shared != null && shared.files.isNotEmpty) {
+      await sendSharedFiles(recipient, shared);
+      return;
+    }
     if (submitted.trim().isEmpty) return;
     final item = OutgoingMessage(
       submitted.trim(),
@@ -689,6 +695,10 @@ extension _SocialPages on _OurNetAppState {
     final scroll = conversations.scrollFor(recipient);
     if (scroll.hasClients) scroll.jumpTo(0);
     deliverOutgoing(recipient, item);
+    if (shared != null) {
+      shareInbox?.mark(shared, 'text');
+      unawaited(finishStagedShare(ShareTarget.person(recipient), shared));
+    }
     // A draft persistence failure must never offer to publish this message twice.
     try {
       await finishDraft(draftKey, submitted);

@@ -86,6 +86,10 @@ would rather say so plainly than claim nothing ever leaves.
   Windows account, or on Linux in a file only you can read
 - Your notes, files and message history, in a local database
 - Text recognised from images, which is processed on-device
+- On Android, the names and profile pictures of your most recent chats, which
+  OurNet gives the system so they appear in other apps' share menu and in
+  OurNet's launcher shortcuts. Turn off "Recent chats in the share menu" in
+  Settings to remove them
 
 ## Permissions and why
 

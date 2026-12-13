@@ -227,3 +227,29 @@ message or what address they are at by sending a link.
   is left out. Showing it makes no request.
 - First cut: direct messages (including people beyond friends). Group chats,
   public chats and walls can carry the same field later.
+
+## Sharing from other apps (Android)
+
+Android's share sheet offers three ways in (0.2.67):
+
+- **OurNet** asks where it goes in a "Share to…" sheet: Notes, a wall post
+  (text only), or any chat, direct or group, most recent first, with a
+  search. Dismissing the sheet asks before discarding the share.
+- **OurNet → Notes** (the `.ShareToNotes` activity alias) saves straight to
+  Notes, as every share did before.
+- **Recent chats** (Direct Share): the eight most recent conversations are
+  long-lived dynamic shortcuts (`ShareShortcuts.kt`, `res/xml/shortcuts.xml`,
+  IDs `person:<id>` and `group:<space>`), published after conversation
+  changes settle and removed when a chat is removed, left or blocked. Picking
+  one skips the sheet. Settings › "Recent chats in the share menu" (default
+  on) turns publishing off and removes them all; tapping one in the launcher
+  opens the chat.
+
+`MainActivity` stages each share in `filesDir/share-inbox` with its
+destination hint and shortcut ID; `ShareInbox` (`app/lib/services`) routes
+it (`routeShare`) and acknowledges it only once its destination has it. A
+chat never sends by itself: the text goes into the composer and files wait
+above it until the person presses send. Each part is checkpointed, so a
+failed send retried, or a share shown again after a restart, sends only
+what is left. A share staged in a chat and never sent stays queued and is
+asked about again after OurNet restarts.

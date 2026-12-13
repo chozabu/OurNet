@@ -112,6 +112,8 @@ dependencies {
     add("fullImplementation", "com.google.firebase:firebase-messaging:25.0.0")
     add("playImplementation", "com.google.firebase:firebase-messaging:25.0.0")
     implementation("androidx.work:work-runtime:2.11.2")
+    // Conversation shortcuts for Direct Share (ShareShortcuts.kt).
+    implementation("androidx.core:core:1.17.0")
     // NoiseSuppressor.kt implements flutter_webrtc's capture hook, whose
     // interface comes from the WebRTC SDK; keep this equal to the version in
     // flutter_webrtc's android/build.gradle.

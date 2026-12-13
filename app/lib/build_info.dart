@@ -1,4 +1,4 @@
-const appVersion = '0.2.66';
+const appVersion = '0.2.67';
 const buildId = String.fromEnvironment(
   'OURNET_BUILD',
   defaultValue: 'development',
