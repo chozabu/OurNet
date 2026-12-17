@@ -402,6 +402,7 @@ extension _ContactDetails on _OurNetAppState {
                         ),
                     ],
                   ),
+                LinkedAccounts(node: node, person: person, checks: proofChecks),
                 if (asked?.text case final text?)
                   ListTile(
                     contentPadding: EdgeInsets.zero,

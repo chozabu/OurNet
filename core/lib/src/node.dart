@@ -9,6 +9,7 @@ import 'store.dart';
 import 'blob_worker.dart';
 import 'locations.dart';
 import 'avatars.dart';
+import 'ext_accounts.dart';
 import 'blocks.dart';
 import 'connections.dart';
 import 'distant.dart';
@@ -43,6 +44,7 @@ class Node {
 
   /// Profile pictures, cached per person.
   late final avatars = Avatars(this);
+  late final externalAccounts = ExternalAccounts(this);
 
   /// Who is friends with whom, and asking someone new to connect.
   late final connections = Connections(this);
@@ -493,6 +495,7 @@ class Node {
     store.put(object);
     if (BlockPolicy.kinds.contains(kind)) blocks.stored(object);
     if (kind == 'avatar') avatars.changed(person);
+    if (kind == ExternalAccounts.kind) externalAccounts.changed(person);
     if (kind == Connections.listKind) connections.changed();
     notify();
     return object;
@@ -1364,6 +1367,7 @@ class Node {
   static const _unsubscribedKinds = {
     'profile',
     'avatar',
+    ExternalAccounts.kind,
     'revoke',
     'device_name',
     Connections.listKind,
@@ -1890,6 +1894,7 @@ class Node {
       ].where((added) => added).length,
     );
     if (o.kind == 'avatar') avatars.changed(o.author);
+    if (o.kind == ExternalAccounts.kind) externalAccounts.changed(o.author);
     if (BlockPolicy.kinds.contains(o.kind)) {
       blocks.stored(o);
       if (o.author == person && BlockPolicy.privateKinds.contains(o.kind)) {

@@ -45,6 +45,7 @@ export 'src/keep_import.dart';
 export 'src/backup.dart';
 export 'src/history.dart';
 export 'src/avatars.dart';
+export 'src/ext_accounts.dart';
 export 'src/connections.dart';
 export 'src/distant.dart';
 export 'src/group_access.dart';
