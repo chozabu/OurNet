@@ -104,6 +104,16 @@ write a 256 pixel square JPEG under 48 KiB) and `type` (`image/jpeg` or
 or PNG signature. Builds without it drop the kind on receipt, as any public
 object outside the spaces they follow, and do not pass it on.
 
+Linked accounts on other sites are public `ext_account` objects in
+`_identity`, propagated like `avatar`: payload `platform` (`[a-z0-9_]{1,32}`:
+`github`, `bluesky`, `mastodon`, `reddit` today; unknown ones are kept),
+`handle` (at most 300 characters, canonical form per platform) and optional
+`removed: true`. The newest per (author, platform, handle) decides; a removal
+unlinks the account. A claim is shown as verified only when the account's
+profile on that site contains the whole token `ournet:<person>`; the app
+fetches public profile APIs for that, and Reddit stays unchecked (see
+`ExternalAccounts`). Builds without it drop the kind on receipt.
+
 Friend lists are public `friends` objects in `_identity`, propagated like
 `profile`: payload `friends` (person IDs, at most 1000, the people the author's
 devices sync with) and `devices` (the author's root-signed device

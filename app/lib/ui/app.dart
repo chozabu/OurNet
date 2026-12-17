@@ -16,6 +16,8 @@ import '../services/location_share.dart';
 import '../services/map_tiles.dart';
 import 'map_page.dart';
 import 'blocking.dart';
+import 'linked_accounts.dart';
+import '../services/proof_checks.dart';
 import 'place_links.dart';
 import 'plugin_view.dart';
 import 'wall_page.dart';
@@ -490,6 +492,9 @@ class _OurNetAppState extends State<OurNetApp> with WidgetsBindingObserver {
   late final ForumVotes forumVotes;
   late final Typing typing;
   late final LinkPreviews linkPreviews;
+
+  /// Linked accounts' proofs, checked only when asked.
+  final proofChecks = ProofChecks();
 
   /// The first web link in the direct-message composer, once typing has
   /// paused, and links whose preview the sender removed.

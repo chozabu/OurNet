@@ -425,6 +425,7 @@ const peopleModule = Module(
   kinds: {
     'profile': _profile,
     'avatar': _avatar,
+    'ext_account': _extAccount,
     'device_name': _deviceName,
     'sealed_root': _sealedRoot,
     'contact_state': _contactState,
@@ -444,6 +445,17 @@ bool _avatar(Json p) =>
     (p['image'] is String &&
         (p['image'] as String).length <= 64 * 1024 &&
         ['image/jpeg', 'image/png'].contains(p['type']));
+
+/// An account on another site the author says is theirs: see
+/// `ExternalAccounts`. Platforms this build doesn't know are kept, so newer
+/// builds can add sites; handles are checked per site when shown.
+bool _extAccount(Json p) =>
+    p['platform'] is String &&
+    _platformId.hasMatch(p['platform'] as String) &&
+    _line(p['handle'], 300) &&
+    (p['removed'] == null || p['removed'] is bool);
+
+final _platformId = RegExp(r'^[a-z0-9_]{1,32}$');
 
 /// A newer name for one of the author's devices: see `Node.renameDevice`.
 bool _deviceName(Json p) =>

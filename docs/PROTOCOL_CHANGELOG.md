@@ -7,6 +7,13 @@ written in a later one** (see "Rollout switches").
 
 Versions are app versions (`app/pubspec.yaml`).
 
+## Unreleased: Linked accounts on other sites
+
+Additive: public kind `ext_account` in `_identity` (`platform`, `handle`,
+optional `removed`), travelling like `avatar` (PROTOCOL.md; `ExternalAccounts`
+in core; design in the trust-graph-web note). Older builds drop it on receipt
+and do not pass it on. No capability or ALPN change.
+
 ## 0.2.65: Link previews
 
 Additive: an optional `link` field in `message` payloads, a preview of the
